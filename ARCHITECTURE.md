@@ -132,10 +132,10 @@ Non-empty inline options take precedence and are parsed with `parseAdvisorConfig
 
 V1 only accepted package names in the plugin array, so options lived in a side-file. It is still read when the plugin is registered without options (`"plugins": ["oc-advisor"]`):
 
-- Project-local: `.opencode/oc-advisor.json` (in the project root)
+- Project-local: `.opencode/oc-advisor.json`, looked up from the plugin's location directory up to the filesystem root, the same directories OpenCode discovers `.opencode/` in (`sideFilePaths`)
 - Global: `$XDG_CONFIG_HOME/opencode/oc-advisor.json` (`~/.config/opencode/oc-advisor.json` when `XDG_CONFIG_HOME` is unset), the same directory OpenCode reads its global config from
 
-The first file that exists wins: the project-local file, then the global file, then the defaults. A side-file that cannot be read or is invalid (unparseable JSON, non-object root, invalid `advisorModel`) is reported with a `console.warn` in the OpenCode server log, and the defaults apply.
+The first file that exists wins: the nearest project-local file, then the global file, then the defaults. A side-file that cannot be read or is invalid (unparseable JSON, non-object root, invalid `advisorModel`) is reported with a `console.warn` in the OpenCode server log, and the defaults apply.
 
 File reading is an Action (it lives in `.opencode/plugin/advisor.ts`, not in `src/`). The pure parsing logic (`parseAdvisorConfigJSON`) is a Calculation and is unit-tested in `test/config.test.ts`.
 

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import type { AdvisorConfig } from "../../src/config";
-import { DEFAULT_ADVISOR_CONFIG, parseAdvisorConfig, parseAdvisorConfigJSON } from "../../src/config";
+import { DEFAULT_ADVISOR_CONFIG, parseAdvisorConfig, parseAdvisorConfigJSON, sideFilePaths } from "../../src/config";
 import { parseModelID } from "../../src/model_id";
 import { RateLimiter } from "../../src/rate_limiter";
 import { extractTranscriptThenTruncate } from "../../src/transcript";
@@ -35,12 +35,9 @@ function readTextFile(path: string): string | undefined {
 
 // The first side-file that exists wins. An invalid one is reported and the defaults apply.
 function readConfigFile(directory: string): AdvisorConfig {
-  const candidates = [
-    join(directory, ".opencode", "oc-advisor.json"),
-    // OpenCode's global config directory: $XDG_CONFIG_HOME/opencode, else ~/.config/opencode.
-    join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "opencode", "oc-advisor.json"),
-  ];
-  for (const path of candidates) {
+  // OpenCode's global config directory: $XDG_CONFIG_HOME/opencode, else ~/.config/opencode.
+  const globalConfigDir = join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "opencode");
+  for (const path of sideFilePaths(directory, globalConfigDir)) {
     const text = readTextFile(path);
     if (text === undefined) continue;
     const result = parseAdvisorConfigJSON(text);

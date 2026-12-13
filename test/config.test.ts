@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { InvalidModelError } from "../src/model_id";
-import { DEFAULT_ADVISOR_CONFIG, parseAdvisorConfig, parseAdvisorConfigJSON } from "../src/config";
+import { DEFAULT_ADVISOR_CONFIG, parseAdvisorConfig, parseAdvisorConfigJSON, sideFilePaths } from "../src/config";
 
 describe("parseAdvisorConfig", () => {
   test("should return default config when options is undefined", () => {
@@ -102,5 +102,21 @@ describe("parseAdvisorConfigJSON", () => {
       ok: false,
       error: "Invalid model id: no-slash-string",
     });
+  });
+});
+
+describe("sideFilePaths", () => {
+  test("should list .opencode/oc-advisor.json from the directory up to the root, then the global file", () => {
+    expect(sideFilePaths("/repo/packages/app", "/home/u/.config/opencode")).toEqual([
+      "/repo/packages/app/.opencode/oc-advisor.json",
+      "/repo/packages/.opencode/oc-advisor.json",
+      "/repo/.opencode/oc-advisor.json",
+      "/.opencode/oc-advisor.json",
+      "/home/u/.config/opencode/oc-advisor.json",
+    ]);
+  });
+
+  test("should handle the filesystem root as the directory", () => {
+    expect(sideFilePaths("/", "/cfg/opencode")).toEqual(["/.opencode/oc-advisor.json", "/cfg/opencode/oc-advisor.json"]);
   });
 });

@@ -96,7 +96,7 @@ For global options without inline options, place a side-file at `$XDG_CONFIG_HOM
 }
 ```
 
-The plugin checks the project-local side-file first; if absent, it falls back to the global one; if neither is present, defaults apply.
+The plugin checks the nearest project-local side-file first; if absent, it falls back to the global one; if neither is present, defaults apply.
 
 ### C. Testing a local build in another project (pre-publish / development)
 
@@ -161,7 +161,7 @@ The default is Kimi K2.7 Code, available under the OpenCode Go provider (confirm
 
 Pass options inline with the plugin entry in `opencode.json` (see [Installation](#a-from-npm-recommended)). Non-empty inline options take precedence over any side-file.
 
-Without inline options, the plugin reads a side-file. Create or edit `.opencode/oc-advisor.json` in your project root:
+Without inline options, the plugin reads a side-file. Create or edit `.opencode/oc-advisor.json` in your project root (the plugin uses the nearest one from the directory OpenCode runs in, so it is also found from subdirectories):
 
 ```json
 {

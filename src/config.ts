@@ -1,3 +1,4 @@
+import { dirname, join } from "node:path";
 import { parseModelID } from "./model_id";
 
 export type AdvisorConfig = {
@@ -65,4 +66,18 @@ export function parseAdvisorConfigJSON(text: string): AdvisorConfigParseResult {
   } catch (error) {
     return { ok: false, error: errorMessage(error) };
   }
+}
+
+function selfAndAncestors(directory: string): ReadonlyArray<string> {
+  const parent = dirname(directory);
+  return parent === directory ? [directory] : [directory, ...selfAndAncestors(parent)];
+}
+
+// Side-files in lookup order, nearest first: `.opencode/oc-advisor.json` from the directory up to
+// the filesystem root (the directories OpenCode discovers `.opencode/` in), then the global one.
+export function sideFilePaths(directory: string, globalConfigDir: string): ReadonlyArray<string> {
+  return [
+    ...selfAndAncestors(directory).map((d) => join(d, ".opencode", "oc-advisor.json")),
+    join(globalConfigDir, "oc-advisor.json"),
+  ];
 }
