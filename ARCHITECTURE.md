@@ -16,7 +16,7 @@ Functions with input → output semantics that involve no server I/O, state muta
 
 | File | Responsibility |
 |------|----------------|
-| `src/model_id.ts` | Splits a `provider/model` string into `{providerID, modelID}`. Throws `InvalidModelError` on invalid input. |
+| `src/model_id.ts` | Splits a `provider/model` or `provider/model#variant` string into `{providerID, modelID, variant?}`. Throws `InvalidModelError` on invalid input. |
 | `src/config.ts` | `parseAdvisorConfig(opts?)` normalizes plugin options into a type-safe `AdvisorConfig`: ignores unknown keys, validates types, falls back to defaults per field. `parseAdvisorConfigJSON(text)` parses side-file contents and returns `{ ok: true, config }` or `{ ok: false, error }` for malformed JSON, a non-object root, or an invalid `advisorModel`. |
 | `src/rate_limiter.ts` | `RateLimiter` class. Implements a two-phase commit (`tryAcquire` → `commit` / `refund`) to refund quota on I/O failure. State is held in `Map<string, number>`. |
 | `src/session_messages.ts` | `transcriptFromSessionMessages` maps OpenCode V2 session messages onto transcript messages (see [Transcript Mapping](#transcript-mapping)). `isTextPart` recognizes an assistant text part. |
@@ -98,8 +98,11 @@ Model IDs follow the `provider/model` format. The parser splits on the **first**
 
 - `"opencode-go/kimi-k2.7-code"` → `{ providerID: "opencode-go", modelID: "kimi-k2.7-code" }`
 - `"lmstudio/google/gemma-3n-e4b"` → `{ providerID: "lmstudio", modelID: "google/gemma-3n-e4b" }`
+- `"openai/gpt-6.1-sol#high"` → `{ providerID: "openai", modelID: "gpt-6.1-sol", variant: "high" }`
 
-Invalid inputs (no `/`, empty provider or model, empty string) throw `InvalidModelError` immediately, so callers can validate before any I/O occurs.
+As in OpenCode model references, a `#` after the provider starts a variant (for example a reasoning effort), which is passed to `generate.text` as `model.variant`. OpenCode rejects a variant the model does not offer with `Variant unavailable`.
+
+Invalid inputs (no `/`, empty provider or model, empty string, empty variant, more than one `#`) throw `InvalidModelError` immediately, so callers can validate before any I/O occurs.
 
 ---
 

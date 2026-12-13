@@ -57,7 +57,7 @@ export default Plugin.define({
     const config: AdvisorConfig = hasOptions
       ? parseAdvisorConfig(ctx.options)
       : readConfigFile(ctx.location.directory);
-    const { providerID, modelID } = parseModelID(config.advisorModel);
+    const { providerID, modelID, variant } = parseModelID(config.advisorModel);
     const limiter = new RateLimiter(config.maxCallsPerSession);
 
     await ctx.tool.transform((editor) => {
@@ -115,7 +115,7 @@ export default Plugin.define({
             // generate.text takes a single prompt (no separate system message) and stores nothing in the session.
             const result = await ctx.experimental.generate.text(
               {
-                model: { providerID, id: modelID },
+                model: { providerID, id: modelID, ...(variant === undefined ? {} : { variant }) },
                 prompt: `${system}\n\n---\n\n${user}`,
               },
               { signal: toolCtx.signal },

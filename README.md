@@ -186,7 +186,7 @@ For global use, place the file at `~/.config/opencode/oc-advisor.json`. Project-
 
 - Inline options (`{"package": "oc-advisor", "options": {...}}`) are the V2 way to configure the plugin. The side-file exists because V1 only accepted package names in the plugin array; it is kept as a fallback for compatibility.
 - The side-file is optional. If absent, defaults are used. If present but unreadable or invalid (unparseable JSON, non-object root, invalid `advisorModel`), the plugin logs a warning (`[oc-advisor] Ignoring invalid …`) to the OpenCode server log and defaults apply.
-- `advisorModel` must use the `provider/model` format (e.g. `opencode-go/kimi-k2.7-code`). It is split on the first `/` into provider ID and model ID, so IDs like `lmstudio/google/gemma-3n-e4b` (where the model side contains `/`) are also supported.
+- `advisorModel` must use the `provider/model` format (e.g. `opencode-go/kimi-k2.7-code`), like OpenCode model references. It is split on the first `/` into provider ID and model ID, so IDs like `lmstudio/google/gemma-3n-e4b` (where the model side contains `/`) are also supported. An optional `#variant` suffix selects one of the model's variants, such as a reasoning effort (e.g. `anthropic/claude-sonnet-5-5#high`); the available names depend on the model.
 - An invalid `advisorModel` (no `/`, empty string, etc.) in inline options makes the plugin fail to load.
 
 ---
@@ -328,7 +328,7 @@ Confirmed zero errors under strict mode.
 | `Plugin must export a default definition with an id and an effect or setup function` | You are loading a V1 build of oc-advisor. Update to a version built on the V2 plugin API. |
 | Advisor doesn't respond / auth error | The advisor provider's credentials are not configured. Run `opencode auth list` to check authentication for the target provider. |
 | `Model not found: <provider>/<model>` | The advisor model is not available in this project. Pick an ID listed by `opencode models`. |
-| Invalid advisor model ID | Verify that `advisorModel` is in `provider/model` format and not empty. Strings without `/` are rejected: inline options fail to load, a side-file is ignored with a warning in the server log. |
+| Invalid advisor model ID | Verify that `advisorModel` is in `provider/model` (or `provider/model#variant`) format and not empty. `Variant unavailable` means the model has no variant of that name. Strings without `/` are rejected: inline options fail to load, a side-file is ignored with a warning in the server log. |
 | Advisor call limit reached | `ask_advisor` output shows `Advisor call limit (20) reached`. Raise `maxCallsPerSession` or start a new session. |
 | Side-file settings ignored | Inline `options` take precedence over the side-file. Otherwise check the OpenCode server log for `[oc-advisor] Ignoring invalid …`. |
 | Config changes not applied | OpenCode reloads watched config directories automatically; run `/reload` or restart OpenCode if a change is not picked up. |
