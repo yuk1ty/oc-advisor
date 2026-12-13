@@ -8,7 +8,7 @@ import { parseModelID } from "../../src/model_id";
 import { RateLimiter } from "../../src/rate_limiter";
 import { extractTranscriptThenTruncate } from "../../src/transcript";
 import { transcriptFromSessionMessages } from "../../src/session_messages";
-import { buildAdvisorPrompt } from "../../src/prompt";
+import { buildAdvisorCommandPrompt, buildAdvisorPrompt } from "../../src/prompt";
 
 const BLOCKED_TITLE = "Advisor blocked";
 const ERROR_TITLE = "Advisor error";
@@ -33,27 +33,33 @@ function readTextFile(path: string): string | undefined {
   }
 }
 
+type LoadedConfig = {
+  readonly config: AdvisorConfig;
+  // Shown by `/advisor`: where the settings come from.
+  readonly source: string;
+};
+
 // The first side-file that exists wins. An invalid one is reported and the defaults apply.
-function readConfigFile(directory: string): AdvisorConfig {
+function readConfigFile(directory: string): LoadedConfig {
   // OpenCode's global config directory: $XDG_CONFIG_HOME/opencode, else ~/.config/opencode.
   const globalConfigDir = join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "opencode");
   for (const path of sideFilePaths(directory, globalConfigDir)) {
     const text = readTextFile(path);
     if (text === undefined) continue;
     const result = parseAdvisorConfigJSON(text);
-    if (result.ok) return result.config;
+    if (result.ok) return { config: result.config, source: `side-file \`${path}\`` };
     console.warn(`[oc-advisor] Ignoring invalid ${path} (${result.error}); using the default settings.`);
-    return DEFAULT_ADVISOR_CONFIG;
+    return { config: DEFAULT_ADVISOR_CONFIG, source: `built-in defaults (\`${path}\` is invalid: ${result.error})` };
   }
-  return DEFAULT_ADVISOR_CONFIG;
+  return { config: DEFAULT_ADVISOR_CONFIG, source: "built-in defaults (no inline options and no oc-advisor.json found)" };
 }
 
 export default Plugin.define({
   id: "oc-advisor",
   async setup(ctx) {
     const hasOptions = isPlainObject(ctx.options) && Object.keys(ctx.options).length > 0;
-    const config: AdvisorConfig = hasOptions
-      ? parseAdvisorConfig(ctx.options)
+    const { config, source }: LoadedConfig = hasOptions
+      ? { config: parseAdvisorConfig(ctx.options), source: "inline plugin options in `opencode.json`" }
       : readConfigFile(ctx.location.directory);
     const { providerID, modelID, variant } = parseModelID(config.advisorModel);
     const limiter = new RateLimiter(config.maxCallsPerSession);
@@ -132,6 +138,21 @@ export default Plugin.define({
               metadata: { title: ERROR_TITLE },
             };
           }
+        },
+      });
+    });
+
+    await ctx.command.transform((editor) => {
+      editor.add({
+        name: "advisor",
+        description: "Show the current advisor model setting and explain how to change it",
+        execute: async ({ sessionID, prompt, delivery }) => {
+          await ctx.session.prompt({
+            ...prompt,
+            sessionID,
+            text: buildAdvisorCommandPrompt({ config, source, args: prompt.text }),
+            delivery,
+          });
         },
       });
     });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ADVISOR_SYSTEM_PROMPT, buildAdvisorPrompt } from "../src/prompt";
+import { ADVISOR_SYSTEM_PROMPT, buildAdvisorPrompt, buildAdvisorCommandPrompt } from "../src/prompt";
 
 describe("buildAdvisorPrompt", () => {
   test("should return fixed system prompt declaring advisor role", () => {
@@ -41,5 +41,26 @@ describe("buildAdvisorPrompt", () => {
     expect(sections[0].startsWith("## Current Session Transcript")).toBe(true);
     expect(sections[1].startsWith("## Question")).toBe(true);
     expect(sections[2].startsWith("## Additional Context")).toBe(true);
+  });
+});
+describe("buildAdvisorCommandPrompt", () => {
+  const config = { advisorModel: "opencode-go/glm-5.2", maxCallsPerSession: 30, transcriptCharBudget: 5000 };
+
+  test("should report the loaded settings and their source", () => {
+    const text = buildAdvisorCommandPrompt({ config, source: "side-file `/p/.opencode/oc-advisor.json`", args: "" });
+    expect(text).toContain("- advisorModel: `opencode-go/glm-5.2`");
+    expect(text).toContain("- maxCallsPerSession: 30");
+    expect(text).toContain("- transcriptCharBudget: 5000");
+    expect(text).toContain("- Source: side-file `/p/.opencode/oc-advisor.json`");
+    expect(text).toContain("Do not modify any configuration file yourself");
+  });
+
+  test("should append the text typed after /advisor", () => {
+    const text = buildAdvisorCommandPrompt({ config, source: "s", args: "  is glm good for Go?  " });
+    expect(text.endsWith("The user added: is glm good for Go?")).toBe(true);
+  });
+
+  test("should omit the note when nothing follows /advisor", () => {
+    expect(buildAdvisorCommandPrompt({ config, source: "s", args: "   " })).not.toContain("The user added");
   });
 });

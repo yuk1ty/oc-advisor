@@ -145,6 +145,8 @@ File reading is an Action (it lives in `.opencode/plugin/advisor.ts`, not in `sr
 
 The `/advisor` command is intentionally **not** a direct query to the advisor model. It only displays the current advisor configuration and guides the user on how to change it.
 
-Rationale: OpenCode commands are templates that become user messages to the LLM — they cannot rewrite config files programmatically. Therefore, the command's role is safely limited to "show current settings + explain how to edit." The user follows the guidance and edits the plugin options in `opencode.json` or the side-file by hand. OpenCode V2 reloads configuration and plugins when its watched config directories change; `/reload` or a restart applies a change it did not pick up.
+The plugin registers it with `ctx.command.transform()`. Its `execute` sends one prompt to the session with `ctx.session.prompt()`, built by `buildAdvisorCommandPrompt` (a Calculation in `src/prompt.ts`) from the configuration the plugin loaded at setup and its source (inline options, side-file path, or defaults, with the reason when a side-file was invalid). The model therefore reports the settings `ask_advisor` really uses instead of looking for configuration files, and the command ships with the package rather than as a Markdown file in this repository.
+
+Rationale: the command's role is safely limited to "show current settings + explain how to edit." The user follows the guidance and edits the plugin options in `opencode.json` or the side-file by hand. OpenCode V2 reloads configuration and plugins when its watched config directories change; `/reload` or a restart applies a change it did not pick up.
 
 The actual advisor query is performed exclusively by the `ask_advisor` tool, which the executor model calls autonomously when it needs strategic guidance.

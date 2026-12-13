@@ -54,7 +54,7 @@ Register the package in your project's `opencode.json`. OpenCode installs packag
 }
 ```
 
-That's it — the `ask_advisor` tool is now available. The default advisor model (`opencode-go/kimi-k2.7-code`) is used out of the box.
+That's it — the `ask_advisor` tool and the `/advisor` command are now available. The default advisor model (`opencode-go/kimi-k2.7-code`) is used out of the box.
 
 To override options, pass them inline with the plugin entry:
 
@@ -75,8 +75,6 @@ To override options, pass them inline with the plugin entry:
 ```
 
 Or keep the string entry and put the options in a side-file at `.opencode/oc-advisor.json` (see [How to override](#how-to-override)).
-
-The `/advisor` command is not part of the package: it ships as [`.opencode/command/advisor.md`](./.opencode/command/advisor.md) in this repository. Copy it to your project's `.opencode/commands/` (or `~/.config/opencode/commands/`) to use it elsewhere.
 
 ### B. Global usage (personal)
 
@@ -199,14 +197,14 @@ For global use, place the file at `$XDG_CONFIG_HOME/opencode/oc-advisor.json` (`
 /advisor
 ```
 
-When executed, the executor model looks for the active settings (inline `options` of the `oc-advisor` entry in `opencode.json`, then `.opencode/oc-advisor.json`, then the global side-file, then the defaults) and returns:
+The plugin registers the command itself, so it is available wherever the plugin is installed. When executed, the plugin sends the executor model the settings it actually loaded (`advisorModel` / `maxCallsPerSession` / `transcriptCharBudget`) and where they come from (inline plugin options, the side-file path, or the defaults), plus any text typed after `/advisor`. The model returns:
 
-1. Where the settings come from, and the current values of `advisorModel` / `maxCallsPerSession` / `transcriptCharBudget`
+1. Where the settings come from, and their current values
 2. How to change them (edit that same place)
 3. Alternative model candidates
 4. A note clarifying that `/advisor` is for configuration only, not for direct advisor queries
 
-OpenCode commands cannot rewrite config files directly (a command template is just a user message to the LLM). Therefore, the user follows the guidance and edits the settings by hand. OpenCode V2 reloads configuration and plugins when its watched config directories change; run `/reload` or restart OpenCode if a change is not picked up.
+The command only sends a prompt to the executor model; it never edits configuration. Therefore, the user follows the guidance and edits the settings by hand. OpenCode V2 reloads configuration and plugins when its watched config directories change; run `/reload` or restart OpenCode if a change is not picked up.
 
 ---
 
@@ -308,7 +306,7 @@ Only pure logic (`src/`) is unit-tested. Tests live under `test/`:
 | `test/session_messages.test.ts` | `src/session_messages.ts` |
 | `test/prompt.test.ts` | `src/prompt.ts` |
 
-The glue layer (`advisor.ts`), `command/advisor.md`, and `opencode.json` are not unit-tested (they depend on side effects). They are covered by manual smoke tests.
+The glue layer (`advisor.ts`) and `opencode.json` are not unit-tested (they depend on side effects). They are covered by manual smoke tests. The `/advisor` prompt is built by `buildAdvisorCommandPrompt` in `src/prompt.ts`, which is unit-tested.
 
 ### Type checking
 
@@ -353,7 +351,7 @@ A procedure for verifying the implementation.
 
 2. **`/advisor` command**
    - Type `/advisor` in the TUI.
-   - Confirm the current advisor settings (`advisorModel` / `maxCallsPerSession` / `transcriptCharBudget`), where they come from, and change instructions are displayed.
+   - Confirm the current advisor settings (`advisorModel` / `maxCallsPerSession` / `transcriptCharBudget`), where they come from, and change instructions are displayed. In an ACP client, OpenCode 2.5.1 does not stream the reply to any `/` command back to the client; the reply is stored in the session and shows after reloading it.
    - Confirm **no sub-agent launch or direct query occurs**.
 
 3. **`ask_advisor` tool**
