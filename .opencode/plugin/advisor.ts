@@ -10,6 +10,9 @@ import { extractTranscriptThenTruncate } from "../../src/transcript";
 import { transcriptFromSessionMessages } from "../../src/session_messages";
 import { buildAdvisorPrompt } from "../../src/prompt";
 
+const BLOCKED_TITLE = "Advisor blocked";
+const ERROR_TITLE = "Advisor error";
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -79,19 +82,21 @@ export default Plugin.define({
           additionalProperties: false,
         },
         async execute(input, toolCtx) {
-          const args = input as { question?: string; context?: string };
-          const question = typeof args.question === "string" ? args.question : "";
+          const args = input as { question?: unknown; context?: unknown };
+          const question = typeof args.question === "string" ? args.question.trim() : "";
           const extraContext = typeof args.context === "string" ? args.context : undefined;
           if (question.length === 0) {
             return {
               content: "ask_advisor requires a non-empty 'question'.",
+              metadata: { title: ERROR_TITLE },
             };
           }
 
           const acquired = limiter.tryAcquire(toolCtx.sessionID);
           if (!acquired.allowed) {
             return {
-              content: `Advisor call limit (${config.maxCallsPerSession}) reached for this session. Raise "maxCallsPerSession" in .opencode/oc-advisor.json, or start a new session.`,
+              content: `Advisor call limit (${config.maxCallsPerSession}) reached for this session. Raise "maxCallsPerSession" in the plugin options or .opencode/oc-advisor.json, or start a new session.`,
+              metadata: { title: BLOCKED_TITLE },
             };
           }
 
@@ -107,20 +112,26 @@ export default Plugin.define({
               context: extraContext,
             });
 
-            const result = await ctx.experimental.generate.text({
-              model: { providerID, id: modelID },
-              prompt: `${system}\n\n---\n\n${user}`,
-            });
+            // generate.text takes a single prompt (no separate system message) and stores nothing in the session.
+            const result = await ctx.experimental.generate.text(
+              {
+                model: { providerID, id: modelID },
+                prompt: `${system}\n\n---\n\n${user}`,
+              },
+              { signal: toolCtx.signal },
+            );
 
             limiter.commit(toolCtx.sessionID);
             const text = result.text.trim();
             return {
               content: text.length > 0 ? text : "(advisor returned no text response)",
+              metadata: { title: `Advisor Response (${config.advisorModel})` },
             };
           } catch (error) {
             limiter.refund(toolCtx.sessionID);
             return {
               content: `Advisor model (${config.advisorModel}) failed: ${String(error)}`,
+              metadata: { title: ERROR_TITLE },
             };
           }
         },
