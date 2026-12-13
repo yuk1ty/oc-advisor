@@ -21,17 +21,18 @@
     "ai"
   ],
   "type": "module",
-  "main": "./dist/plugin.js",
-  "module": "./dist/plugin.js",
+  "main": "./.opencode/plugin/advisor.ts",
+  "module": "./.opencode/plugin/advisor.ts",
   "exports": {
     ".": {
-      "import": "./dist/plugin.js",
-      "default": "./dist/plugin.js"
+      "import": "./.opencode/plugin/advisor.ts",
+      "default": "./.opencode/plugin/advisor.ts"
     },
     "./package.json": "./package.json"
   },
   "files": [
-    "dist/",
+    ".opencode/plugin/",
+    "src/",
     "README.md",
     "ARCHITECTURE.md",
     "LICENSE"
@@ -40,9 +41,6 @@
     "bun": ">=1.0.0"
   },
   "scripts": {
-    "build": "bun run build:plugin",
-    "build:plugin": "bun build .opencode/plugin/advisor.ts --target=bun --external @opencode/plugin --outfile dist/plugin.js",
-    "prepublishOnly": "bun run build",
     "test": "bun test",
     "test:watch": "bun test --watch",
     "typecheck": "tsc --noEmit"

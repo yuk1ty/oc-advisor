@@ -35,7 +35,7 @@ For design rationale, module boundaries, and internal mechanisms, see [ARCHITECT
 
 - [OpenCode](https://opencode.ai) V2 (the V2 plugin API; tested with OpenCode 2.5.1). V1 is not supported.
 - Credentials for the provider you want to use as the advisor model, configured in OpenCode (`opencode auth login`)
-- Bun, to build the bundle and run the tests
+- Bun, to run the tests
 
 ---
 
@@ -74,6 +74,8 @@ To override options, pass them inline with the plugin entry:
 }
 ```
 
+Until the package is published on npm, install it from GitHub instead: use `"github:yuk1ty/oc-advisor"` as the package name in either form above (append `#<branch-or-tag>` to pin a ref). OpenCode installs Git packages itself and loads the TypeScript sources directly, so no build step is involved.
+
 Or keep the string entry and put the options in a side-file at `.opencode/oc-advisor.json` (see [How to override](#how-to-override)).
 
 The `/advisor` command is not part of the package: it ships as [`.opencode/command/advisor.md`](./.opencode/command/advisor.md) in this repository. Copy it to your project's `.opencode/commands/` (or `~/.config/opencode/commands/`) to use it elsewhere.
@@ -98,16 +100,15 @@ For global options without inline options, place a side-file at `$XDG_CONFIG_HOM
 
 The plugin checks the nearest project-local side-file first; if absent, it falls back to the global one; if neither is present, defaults apply.
 
-### C. Testing a local build in another project (pre-publish / development)
+### C. Using a local clone in another project (pre-publish / development)
 
-To use your clone in another project before publishing to npm, build the bundle:
+To use your clone in another project, install its dependencies once:
 
 ```bash
 bun install
-bun run build       # regenerates dist/plugin.js
 ```
 
-Then point the other project's `opencode.json` at the clone's directory. OpenCode loads a local plugin directory through its `package.json` `exports`, i.e. `dist/plugin.js`:
+Then point the other project's `opencode.json` at the clone's directory. OpenCode loads a local plugin directory through its `package.json` `exports`, i.e. the TypeScript entry `.opencode/plugin/advisor.ts`, so source edits apply without a build:
 
 ```json
 {
@@ -121,7 +122,7 @@ Then point the other project's `opencode.json` at the clone's directory. OpenCod
 }
 ```
 
-Configured local paths must be directories. OpenCode watches `dist/plugin.js` and reloads the plugin after each `bun run build`.
+Configured local paths must be directories.
 
 ### D. From source (for development / contributors)
 
@@ -134,14 +135,15 @@ bun install
 opencode
 ```
 
-To verify your build, the bundled artifact can be regenerated with:
+To run the unit tests on `src/`:
 
 ```bash
-bun run build    # outputs dist/plugin.js
-bun test         # runs the unit tests on src/
+bun test
 ```
 
-The published npm package is this bundled single file (`dist/plugin.js`) plus documentation. `@opencode/plugin` is a regular dependency kept external to the bundle, so it is installed with the package rather than bundled.
+The package ships the TypeScript sources (`.opencode/plugin/` and `src/`) plus documentation; OpenCode V2 loads them directly, so there is no build step. `@opencode/plugin` is a regular dependency, installed with the package.
+
+> Do not add `build`, `prepare`, `prepack` or install lifecycle scripts to `package.json`: npm then "prepares" Git installs by spawning `npm install`, and that step fails inside OpenCode 2.5.1, so installing from GitHub would break.
 
 ---
 
