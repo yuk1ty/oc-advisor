@@ -17,6 +17,7 @@ export {
   type TranscriptPart,
   type TextPart,
 } from "./transcript";
+export { transcriptFromSessionMessages, isTextPart } from "./session_messages";
 export {
   ADVISOR_SYSTEM_PROMPT,
   buildAdvisorPrompt,
