@@ -13,10 +13,15 @@ export {
   extractTranscript,
   truncate,
   extractTranscriptThenTruncate,
+  extractTranscriptWithinBudget,
+  truncateEnd,
+  OMISSION_MARKER,
+  SUMMARY_ROLE,
   type TranscriptMessage,
   type TranscriptPart,
   type TextPart,
 } from "./transcript";
+export { transcriptFromSessionMessages, isTextPart } from "./session_messages";
 export {
   ADVISOR_SYSTEM_PROMPT,
   buildAdvisorPrompt,
