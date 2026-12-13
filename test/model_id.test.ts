@@ -16,6 +16,30 @@ describe("parseModelID", () => {
     });
   });
 
+  test("should split a #variant suffix off the model id like OpenCode model references", () => {
+    expect(parseModelID("claude-agent/fable#high")).toEqual({
+      providerID: "claude-agent",
+      modelID: "fable",
+      variant: "high",
+    });
+    expect(parseModelID("lmstudio/google/gemma-3n-e4b#fast")).toEqual({
+      providerID: "lmstudio",
+      modelID: "google/gemma-3n-e4b",
+      variant: "fast",
+    });
+  });
+
+  test("should not set variant when there is no # suffix", () => {
+    expect("variant" in parseModelID("opencode-go/kimi-k2.7-code")).toBe(false);
+  });
+
+  test("should throw InvalidModelError on an empty or malformed variant", () => {
+    expect(() => parseModelID("p/m#")).toThrow(InvalidModelError);
+    expect(() => parseModelID("p/m#a#b")).toThrow(InvalidModelError);
+    expect(() => parseModelID("p/#high")).toThrow(InvalidModelError);
+    expect(() => parseModelID("p#x/m")).toThrow(InvalidModelError);
+  });
+
   test("should throw InvalidModelError when input has no slash", () => {
     expect(() => parseModelID("invalid")).toThrow(InvalidModelError);
   });
