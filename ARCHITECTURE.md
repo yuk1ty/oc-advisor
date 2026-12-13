@@ -17,8 +17,8 @@ Functions with input → output semantics that involve no server I/O, state muta
 | File | Responsibility |
 |------|----------------|
 | `src/model_id.ts` | Splits a `provider/model` or `provider/model#variant` string into `{providerID, modelID, variant?}`. Throws `InvalidModelError` on invalid input. |
-| `src/config.ts` | `parseAdvisorConfig(opts?)` normalizes plugin options into a type-safe `AdvisorConfig`: ignores unknown keys, validates types, falls back to defaults per field. `parseAdvisorConfigJSON(text)` parses side-file contents and returns `{ ok: true, config }` or `{ ok: false, error }` for malformed JSON, a non-object root, or an invalid `advisorModel`. |
-| `src/rate_limiter.ts` | `RateLimiter` class. Implements a two-phase commit (`tryAcquire` → `commit` / `refund`) to refund quota on I/O failure. State is held in `Map<string, number>`. |
+| `src/config.ts` | `parseAdvisorConfig(opts?)` normalizes plugin options into a type-safe `AdvisorConfig`: ignores unknown keys, validates types (`maxCallsPerSession` and `transcriptCharBudget` must be positive integers), falls back to defaults per field. `parseAdvisorConfigJSON(text)` parses side-file contents and returns `{ ok: true, config }` or `{ ok: false, error }` for malformed JSON, a non-object root, or an invalid `advisorModel`. |
+| `src/rate_limiter.ts` | `RateLimiter` class. Implements a two-phase commit (`tryAcquire` → `commit` / `refund`) to refund quota on I/O failure. State is held in `Map<string, number>`; the plugin calls `reset` when a session is deleted. |
 | `src/session_messages.ts` | `transcriptFromSessionMessages` maps OpenCode V2 session messages onto transcript messages (see [Transcript Mapping](#transcript-mapping)). `isTextPart` recognizes an assistant text part. |
 | `src/transcript.ts` | `extractTranscript` (message array → string), `truncate` (keep most recent N chars), and the composite `extractTranscriptThenTruncate`. |
 | `src/prompt.ts` | `buildAdvisorPrompt({transcript, question, context?})` → `{system, user}`. |
@@ -81,6 +81,8 @@ To prevent this, oc-advisor uses a **two-phase commit**:
 3. **`refund(sessionID)`** — Called on any I/O failure. Decrements the counter and releases the reservation, allowing the next call to proceed.
 
 This guarantees that the quota reflects **actual successful advice deliveries**, not mere attempts.
+
+Counts are kept for the life of the server, one entry per session that called `ask_advisor`. The plugin subscribes to `session.deleted` events (`ctx.event.subscribe`) and calls `reset(sessionID)` for each, and aborts the subscription in the cleanup function returned by `setup`.
 
 ---
 

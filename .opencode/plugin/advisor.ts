@@ -58,6 +58,17 @@ export default Plugin.define({
     const { providerID, modelID, variant } = parseModelID(config.advisorModel);
     const limiter = new RateLimiter(config.maxCallsPerSession);
 
+    // Drop a session's call count once the session is deleted, so the limiter does not keep one
+    // entry per session for the life of the server.
+    const events = new AbortController();
+    void (async () => {
+      for await (const event of ctx.event.subscribe({ types: ["session.deleted"], signal: events.signal })) {
+        limiter.reset(event.data.sessionID);
+      }
+    })().catch((error: unknown) => {
+      if (!events.signal.aborted) console.warn(`[oc-advisor] Stopped listening for deleted sessions: ${String(error)}`);
+    });
+
     await ctx.tool.transform((editor) => {
       editor.add({
         name: "ask_advisor",
@@ -135,5 +146,7 @@ export default Plugin.define({
         },
       });
     });
+
+    return () => events.abort();
   },
 });

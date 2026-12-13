@@ -28,8 +28,9 @@ function pickString(value: unknown, fallback: string): string {
   return typeof value === "string" && value.length > 0 ? value : fallback;
 }
 
-function pickPositiveNumber(value: unknown, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
+// Call counts and character budgets are whole numbers: 2.5 calls would allow 3.
+function pickPositiveInteger(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : fallback;
 }
 
 export function parseAdvisorConfig(opts?: unknown): AdvisorConfig {
@@ -42,8 +43,8 @@ export function parseAdvisorConfig(opts?: unknown): AdvisorConfig {
 
   return {
     advisorModel,
-    maxCallsPerSession: pickPositiveNumber(opts.maxCallsPerSession, DEFAULT_ADVISOR_CONFIG.maxCallsPerSession),
-    transcriptCharBudget: pickPositiveNumber(opts.transcriptCharBudget, DEFAULT_ADVISOR_CONFIG.transcriptCharBudget),
+    maxCallsPerSession: pickPositiveInteger(opts.maxCallsPerSession, DEFAULT_ADVISOR_CONFIG.maxCallsPerSession),
+    transcriptCharBudget: pickPositiveInteger(opts.transcriptCharBudget, DEFAULT_ADVISOR_CONFIG.transcriptCharBudget),
   };
 }
 

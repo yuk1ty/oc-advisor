@@ -186,6 +186,7 @@ For global use, place the file at `$XDG_CONFIG_HOME/opencode/oc-advisor.json` (`
 
 - Inline options (`{"package": "oc-advisor", "options": {...}}`) are the V2 way to configure the plugin. The side-file exists because V1 only accepted package names in the plugin array; it is kept as a fallback for compatibility.
 - The side-file is optional. If absent, defaults are used. If present but unreadable or invalid (unparseable JSON, non-object root, invalid `advisorModel`), the plugin logs a warning (`[oc-advisor] Ignoring invalid …`) to the OpenCode server log and defaults apply.
+- `maxCallsPerSession` and `transcriptCharBudget` must be positive integers; any other value falls back to its default.
 - `advisorModel` must use the `provider/model` format (e.g. `opencode-go/kimi-k2.7-code`), like OpenCode model references. It is split on the first `/` into provider ID and model ID, so IDs like `lmstudio/google/gemma-3n-e4b` (where the model side contains `/`) are also supported. An optional `#variant` suffix selects one of the model's variants, such as a reasoning effort (e.g. `anthropic/claude-sonnet-5-5#high`); the available names depend on the model.
 - An invalid `advisorModel` (no `/`, empty string, etc.) in inline options makes the plugin fail to load.
 
@@ -251,7 +252,7 @@ To prevent LLM abuse and cost explosions, two limits are enforced:
 Maximum number of `ask_advisor` calls per session. Default: **20**.
 
 - When the limit is reached, subsequent calls return `Advisor call limit (20) reached...` (with `metadata.title` `Advisor blocked`) without invoking the advisor model.
-- The limit is per-session; starting a new session resets it.
+- The limit is per-session; starting a new session resets it. Counts live in memory and are dropped when a session is deleted (the plugin listens for `session.deleted` events).
 - Implemented via the `RateLimiter` class (`Map<sessionID, count>`). Calls that are denied do not increment the counter, so hammering the limit has no side effects.
 - **Failure refund**: If transcript retrieval or advisor inference fails, or the call is cancelled, the consumed slot is immediately refunded (`refund`). Consecutive transient failures will never permanently disable the advisor. A slot is only committed when the advisor response is successfully extracted.
 

@@ -28,6 +28,15 @@ describe("parseAdvisorConfig", () => {
     expect(parseAdvisorConfig({ maxCallsPerSession: -3 }).maxCallsPerSession).toBe(20);
   });
 
+  test("should ignore non-integer maxCallsPerSession and fall back to default", () => {
+    expect(parseAdvisorConfig({ maxCallsPerSession: 2.5 }).maxCallsPerSession).toBe(20);
+    expect(parseAdvisorConfig({ maxCallsPerSession: Number.POSITIVE_INFINITY }).maxCallsPerSession).toBe(20);
+  });
+
+  test("should ignore non-integer transcriptCharBudget and fall back to default", () => {
+    expect(parseAdvisorConfig({ transcriptCharBudget: 1000.5 }).transcriptCharBudget).toBe(20000);
+  });
+
   test("should override transcriptCharBudget with positive number", () => {
     expect(parseAdvisorConfig({ transcriptCharBudget: 5000 }).transcriptCharBudget).toBe(5000);
   });
