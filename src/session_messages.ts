@@ -1,4 +1,4 @@
-import type { TranscriptMessage } from "./transcript";
+import { SUMMARY_ROLE, type TranscriptMessage } from "./transcript";
 
 type UnknownRecord = Readonly<Record<string, unknown>>;
 
@@ -37,7 +37,7 @@ function messageText(msg: UnknownRecord): { readonly role: string; readonly text
       };
     case "compaction":
       // The context starts at the latest completed compaction; its summary stands in for everything before it.
-      return msg.status === "completed" ? { role: "summary", text: stringField(msg, "summary") } : undefined;
+      return msg.status === "completed" ? { role: SUMMARY_ROLE, text: stringField(msg, "summary") } : undefined;
     default:
       return undefined;
   }

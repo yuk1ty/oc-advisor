@@ -218,7 +218,7 @@ When the tool executes, it:
 
 1. Checks the **per-session call limit**. If the limit is reached, it returns a block response immediately (no advisor model query → no cost).
 2. Reads the session's active context with `ctx.session.context()` and maps the V2 messages onto a transcript: user, synthetic and assistant text, plus the summary of the latest compaction. Reasoning, tool calls, skills, system instructions and shell output are left out.
-3. Truncates the transcript to `transcriptCharBudget` characters (**discards the oldest content, keeps the most recent N characters**).
+3. Fits the transcript into `transcriptCharBudget` characters: when it is too long, it **keeps the compaction summary and the first user message** (up to half the budget), then an `[… earlier messages omitted …]` marker, then **the most recent messages**.
 4. Runs one **stateless** generation on the advisor model with `ctx.experimental.generate.text()`. Nothing is stored in any session, so **neither the advisor's prompt nor its response pollutes the user's session history**. Stopping the executor cancels the request.
 5. On success, commits the quota slot; on any failure, refunds it.
 6. Returns the advisor's response text as the tool result, with `metadata.title` set to `Advisor Response (<model>)`. The executor model receives the advice and continues working.
@@ -259,7 +259,7 @@ Maximum number of `ask_advisor` calls per session. Default: **20**.
 
 Character limit for the transcript sent to the advisor. Default: **20,000 characters**.
 
-- When the conversation grows long, **the oldest content is discarded and the most recent N characters** are kept.
+- When the conversation grows long, the head (the compaction summary, if any, and the first user message, which states the task) is kept within half the budget, the middle is replaced by an `[… earlier messages omitted …]` marker, and **the most recent messages** fill the rest.
 - Prevents output token explosions from long transcripts.
 
 ### Configuration example

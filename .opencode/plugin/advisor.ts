@@ -6,7 +6,7 @@ import type { AdvisorConfig } from "../../src/config";
 import { DEFAULT_ADVISOR_CONFIG, parseAdvisorConfig, parseAdvisorConfigJSON, sideFilePaths } from "../../src/config";
 import { parseModelID } from "../../src/model_id";
 import { RateLimiter } from "../../src/rate_limiter";
-import { extractTranscriptThenTruncate } from "../../src/transcript";
+import { extractTranscriptWithinBudget } from "../../src/transcript";
 import { transcriptFromSessionMessages } from "../../src/session_messages";
 import { buildAdvisorPrompt } from "../../src/prompt";
 
@@ -100,7 +100,7 @@ export default Plugin.define({
 
           try {
             const messages = await ctx.session.context({ sessionID: toolCtx.sessionID });
-            const transcript = extractTranscriptThenTruncate(
+            const transcript = extractTranscriptWithinBudget(
               transcriptFromSessionMessages(messages),
               config.transcriptCharBudget,
             );

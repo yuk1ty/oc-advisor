@@ -20,7 +20,7 @@ Functions with input → output semantics that involve no server I/O, state muta
 | `src/config.ts` | `parseAdvisorConfig(opts?)` normalizes plugin options into a type-safe `AdvisorConfig`: ignores unknown keys, validates types, falls back to defaults per field. `parseAdvisorConfigJSON(text)` parses side-file contents and returns `{ ok: true, config }` or `{ ok: false, error }` for malformed JSON, a non-object root, or an invalid `advisorModel`. |
 | `src/rate_limiter.ts` | `RateLimiter` class. Implements a two-phase commit (`tryAcquire` → `commit` / `refund`) to refund quota on I/O failure. State is held in `Map<string, number>`. |
 | `src/session_messages.ts` | `transcriptFromSessionMessages` maps OpenCode V2 session messages onto transcript messages (see [Transcript Mapping](#transcript-mapping)). `isTextPart` recognizes an assistant text part. |
-| `src/transcript.ts` | `extractTranscript` (message array → string), `truncate` (keep most recent N chars), and the composite `extractTranscriptThenTruncate`. |
+| `src/transcript.ts` | `extractTranscript` (message array → string), `truncate` (keep most recent N chars), `truncateEnd` (keep the first N chars), the composite `extractTranscriptThenTruncate`, and `extractTranscriptWithinBudget`, which the plugin uses (see [Transcript Truncation Strategy](#transcript-truncation-strategy)). |
 | `src/prompt.ts` | `buildAdvisorPrompt({transcript, question, context?})` → `{system, user}`. |
 | `src/index.ts` | Public API re-export. |
 
@@ -86,9 +86,13 @@ This guarantees that the quota reflects **actual successful advice deliveries**,
 
 ## Transcript Truncation Strategy
 
-The transcript sent to the advisor is truncated to `transcriptCharBudget` characters (default: 20,000). The strategy is to **keep the most recent N characters** (the tail of the transcript string) and **discard the oldest content** (the head).
+The transcript sent to the advisor must fit in `transcriptCharBudget` characters (default: 20,000). `extractTranscriptWithinBudget` returns it unchanged when it fits. Otherwise it keeps:
 
-Rationale: the most recent messages are the most relevant for the advisor's strategic guidance. Older context is progressively less useful. A simple `text.slice(text.length - budget)` achieves this without needing to reason about message boundaries.
+1. **The head**, within half the budget: the compaction summary when the context starts with one, and the first user message. Without a compaction, that message is the task; after one, the summary carries the task and the message is the first request since. The user message keeps at least half of the head, so a long summary cannot crowd it out; each line is cut at its end (`…`) when too long.
+2. An `[… earlier messages omitted …]` marker, so the advisor knows the middle is missing.
+3. **The most recent other messages**, cut from the start (`truncate`) to fill the rest of the budget.
+
+Rationale: the most recent messages are the most relevant for the advisor's strategic guidance, but keeping only the tail of a long session drops the task statement and the compaction summary first, and those are what the advice should be measured against. If there is no head to keep, or the budget is too small for the head and the marker, the transcript falls back to its most recent `transcriptCharBudget` characters.
 
 ---
 
