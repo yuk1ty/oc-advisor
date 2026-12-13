@@ -88,7 +88,7 @@ opencode plugin add oc-advisor
 
 or edit `~/.config/opencode/opencode.json` by hand, with the same `plugins` entry as above (inline options included).
 
-For global options without inline options, place a side-file at `~/.config/opencode/oc-advisor.json`:
+For global options without inline options, place a side-file at `$XDG_CONFIG_HOME/opencode/oc-advisor.json` (`~/.config/opencode/oc-advisor.json` when `XDG_CONFIG_HOME` is unset):
 
 ```json
 {
@@ -171,7 +171,7 @@ Without inline options, the plugin reads a side-file. Create or edit `.opencode/
 }
 ```
 
-For global use, place the file at `~/.config/opencode/oc-advisor.json`. Project-local settings take precedence over global; both take precedence over the built-in defaults.
+For global use, place the file at `$XDG_CONFIG_HOME/opencode/oc-advisor.json` (`~/.config/opencode/oc-advisor.json` when `XDG_CONFIG_HOME` is unset). Project-local settings take precedence over global; both take precedence over the built-in defaults.
 
 ### Example advisor models
 
@@ -199,7 +199,7 @@ For global use, place the file at `~/.config/opencode/oc-advisor.json`. Project-
 /advisor
 ```
 
-When executed, the executor model looks for the active settings (inline `options` of the `oc-advisor` entry in `opencode.json`, then `.opencode/oc-advisor.json`, then `~/.config/opencode/oc-advisor.json`, then the defaults) and returns:
+When executed, the executor model looks for the active settings (inline `options` of the `oc-advisor` entry in `opencode.json`, then `.opencode/oc-advisor.json`, then the global side-file, then the defaults) and returns:
 
 1. Where the settings come from, and the current values of `advisorModel` / `maxCallsPerSession` / `transcriptCharBudget`
 2. How to change them (edit that same place)

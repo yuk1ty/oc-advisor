@@ -37,7 +37,8 @@ function readTextFile(path: string): string | undefined {
 function readConfigFile(directory: string): AdvisorConfig {
   const candidates = [
     join(directory, ".opencode", "oc-advisor.json"),
-    join(homedir(), ".config", "opencode", "oc-advisor.json"),
+    // OpenCode's global config directory: $XDG_CONFIG_HOME/opencode, else ~/.config/opencode.
+    join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "opencode", "oc-advisor.json"),
   ];
   for (const path of candidates) {
     const text = readTextFile(path);

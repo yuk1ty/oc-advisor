@@ -27,7 +27,7 @@ Functions with input → output semantics that involve no server I/O, state muta
 #### Actions (side effects) — `.opencode/plugin/advisor.ts`
 
 The thin glue layer that imports pure modules and wires them into OpenCode through the V2 plugin API (`Plugin.define({ id, setup })` from `@opencode/plugin`). It performs:
-- Reading `ctx.options`, or `readFileSync()` of `.opencode/oc-advisor.json` and `~/.config/opencode/oc-advisor.json` (I/O — reads configuration at plugin setup, warns about an unreadable or invalid side-file)
+- Reading `ctx.options`, or `readFileSync()` of `.opencode/oc-advisor.json` and the global side-file (I/O — reads configuration at plugin setup, warns about an unreadable or invalid side-file)
 - `ctx.tool.transform()` + `editor.add()` (registers `ask_advisor` with a JSON Schema input)
 - `ctx.session.context({ sessionID })` (I/O — reads the session's active context messages)
 - `ctx.experimental.generate.text()` (I/O — runs advisor inference, cancelled through the tool call's `signal`)
@@ -133,7 +133,7 @@ Non-empty inline options take precedence and are parsed with `parseAdvisorConfig
 V1 only accepted package names in the plugin array, so options lived in a side-file. It is still read when the plugin is registered without options (`"plugins": ["oc-advisor"]`):
 
 - Project-local: `.opencode/oc-advisor.json` (in the project root)
-- Global: `~/.config/opencode/oc-advisor.json`
+- Global: `$XDG_CONFIG_HOME/opencode/oc-advisor.json` (`~/.config/opencode/oc-advisor.json` when `XDG_CONFIG_HOME` is unset), the same directory OpenCode reads its global config from
 
 The first file that exists wins: the project-local file, then the global file, then the defaults. A side-file that cannot be read or is invalid (unparseable JSON, non-object root, invalid `advisorModel`) is reported with a `console.warn` in the OpenCode server log, and the defaults apply.
 
