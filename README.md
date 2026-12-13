@@ -20,7 +20,7 @@ The executor model does **not** get instant advice by invoking `/advisor`. `/adv
 ### Flow
 
 ```
-User: /advisor         → Shows / guides changes to advisor settings in opencode.json
+User: /advisor         → Shows / guides changes to the advisor settings
 User: (lets executor model work)
 Executor: (gets stuck)  → Calls ask_advisor tool
                         → Advisor model reads the full conversation history and generates strategic advice
@@ -33,9 +33,9 @@ For design rationale, module boundaries, and internal mechanisms, see [ARCHITECT
 
 ## Requirements
 
-- [OpenCode](https://opencode.ai) runtime
-- Bun (used for plugin execution and tests)
-- API key for the provider you want to use as the advisor model (authenticated in OpenCode)
+- [OpenCode](https://opencode.ai) V2 (the V2 plugin API; tested with OpenCode 2.5.1). V1 is not supported.
+- Credentials for the provider you want to use as the advisor model, configured in OpenCode (`opencode auth login`)
+- Bun, to build the bundle and run the tests
 
 ---
 
@@ -43,59 +43,52 @@ For design rationale, module boundaries, and internal mechanisms, see [ARCHITECT
 
 ### A. From npm (recommended)
 
-Install the package as a dependency of your OpenCode project:
-
-```bash
-bun add oc-advisor
-```
-
-Then register it in your `opencode.json`:
+Register the package in your project's `opencode.json`. OpenCode installs package plugins itself, so no `bun add` is needed:
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugin": [
+  "plugins": [
     "oc-advisor"
   ]
 }
 ```
 
-That's it — the `ask_advisor` tool and `/advisor` command are now available. The default advisor model (`opencode-go/kimi-k2.7-code`) is used out of the box.
+That's it — the `ask_advisor` tool is now available. The default advisor model (`opencode-go/kimi-k2.7-code`) is used out of the box.
 
-To override options, create a file at `.opencode/oc-advisor.json` in your project root:
+To override options, pass them inline with the plugin entry:
 
 ```json
 {
-  "advisorModel": "opencode-go/glm-5.2",
-  "maxCallsPerSession": 30,
-  "transcriptCharBudget": 30000
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    {
+      "package": "oc-advisor",
+      "options": {
+        "advisorModel": "opencode-go/glm-5.2",
+        "maxCallsPerSession": 30,
+        "transcriptCharBudget": 30000
+      }
+    }
+  ]
 }
 ```
 
-> OpenCode's `plugin` array in `opencode.json` only accepts **string package names**
-> (per the official plugin docs). That's why advisour options live in a side-file
-> rather than next to the plugin entry itself.
+Or keep the string entry and put the options in a side-file at `.opencode/oc-advisor.json` (see [How to override](#how-to-override)).
+
+The `/advisor` command is not part of the package: it ships as [`.opencode/command/advisor.md`](./.opencode/command/advisor.md) in this repository. Copy it to your project's `.opencode/commands/` (or `~/.config/opencode/commands/`) to use it elsewhere.
 
 ### B. Global usage (personal)
 
-To use the plugin across all projects, install it globally and configure it in your global OpenCode config:
+To use the plugin across all projects, add it to your global OpenCode config:
 
 ```bash
-bun add --global oc-advisor
+opencode plugin add oc-advisor
 ```
 
-In `~/.config/opencode/opencode.json`:
+or edit `~/.config/opencode/opencode.json` by hand, with the same `plugins` entry as above (inline options included).
 
-```json
-{
-  "$schema": "https://opencode.ai/config.json",
-  "plugin": [
-    "oc-advisor"
-  ]
-}
-```
-
-For global overrides, place the options file at `~/.config/opencode/oc-advisor.json`:
+For global options without inline options, place a side-file at `$XDG_CONFIG_HOME/opencode/oc-advisor.json` (`~/.config/opencode/oc-advisor.json` when `XDG_CONFIG_HOME` is unset):
 
 ```json
 {
@@ -103,52 +96,36 @@ For global overrides, place the options file at `~/.config/opencode/oc-advisor.j
 }
 ```
 
-The plugin checks the project-local file first; if absent, it falls back to the global file; if neither is present, defaults apply.
+The plugin checks the nearest project-local side-file first; if absent, it falls back to the global one; if neither is present, defaults apply.
 
-### C. Testing locally with `bun link` (pre-publish / development)
+### C. Testing a local build in another project (pre-publish / development)
 
-If you want to use the plugin in another project before publishing to npm, or while iterating on the source, `bun link` lets you register the package globally from your clone and consume it from any other project as if it were installed.
-
-From the oc-advisor repository root (first time, and after each source edit):
+To use your clone in another project before publishing to npm, build the bundle:
 
 ```bash
 bun install
 bun run build       # regenerates dist/plugin.js
-bun link            # registers "oc-advisor" globally
 ```
 
-Then in the project where you want to use it:
-
-```bash
-cd /path/to/other-project
-bun link oc-advisor  # symlinks the global registration into node_modules
-```
-
-Configure `opencode.json` exactly as the npm case — note the **string form**, not a tuple:
+Then point the other project's `opencode.json` at the clone's directory. OpenCode loads a local plugin directory through its `package.json` `exports`, i.e. `dist/plugin.js`:
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugin": [
-    "oc-advisor"
+  "plugins": [
+    {
+      "package": "/path/to/oc-advisor",
+      "options": { "advisorModel": "opencode-go/glm-5.2" }
+    }
   ]
 }
 ```
 
-Optionally add `.opencode/oc-advisor.json` in the consumer project to override options. Launch OpenCode from that project. The plugin resolves through the symlink to your local `dist/plugin.js`.
-
-> **Tip:** The symlink points at the **built bundle**, not the TypeScript source. After editing files under `src/` or `.opencode/plugin/advisor.ts`, re-run `bun run build` in the oc-advisor repo to refresh `dist/plugin.js`. The symlink stays in place; no re-link needed.
-
-To unlink later:
-
-```bash
-bun unlink oc-advisor    # in the consumer project
-bun unlink               # in the oc-advisor repo (removes global registration)
-```
+Configured local paths must be directories. OpenCode watches `dist/plugin.js` and reloads the plugin after each `bun run build`.
 
 ### D. From source (for development / contributors)
 
-Clone this repository and run OpenCode directly from it. The local `opencode.json` references the unbundled TypeScript source via a relative path, so source edits take effect immediately:
+Clone this repository and run OpenCode directly from it. OpenCode discovers `.opencode/plugin/advisor.ts` and loads the TypeScript source, so source edits take effect without a build:
 
 ```bash
 git clone https://github.com/yuk1ty/oc-advisor.git
@@ -164,7 +141,7 @@ bun run build    # outputs dist/plugin.js
 bun test         # runs the unit tests on src/
 ```
 
-The published npm package is this bundled single file (`dist/plugin.js`) plus documentation. All `@opencode-ai/*` modules are externalized as peer dependencies, so they are resolved from the OpenCode runtime, not bundled.
+The published npm package is this bundled single file (`dist/plugin.js`) plus documentation. `@opencode/plugin` is a regular dependency kept external to the bundle, so it is installed with the package rather than bundled.
 
 ---
 
@@ -182,7 +159,9 @@ The default is Kimi K2.7 Code, available under the OpenCode Go provider (confirm
 
 ### How to override
 
-Create or edit `.opencode/oc-advisor.json` in your project root:
+Pass options inline with the plugin entry in `opencode.json` (see [Installation](#a-from-npm-recommended)). Non-empty inline options take precedence over any side-file.
+
+Without inline options, the plugin reads a side-file. Create or edit `.opencode/oc-advisor.json` in your project root (the plugin uses the nearest one from the directory OpenCode runs in, so it is also found from subdirectories):
 
 ```json
 {
@@ -192,7 +171,7 @@ Create or edit `.opencode/oc-advisor.json` in your project root:
 }
 ```
 
-For global use, place the file at `~/.config/opencode/oc-advisor.json`. Project-local settings take precedence over global; both take precedence over the built-in defaults.
+For global use, place the file at `$XDG_CONFIG_HOME/opencode/oc-advisor.json` (`~/.config/opencode/oc-advisor.json` when `XDG_CONFIG_HOME` is unset). Project-local settings take precedence over global; both take precedence over the built-in defaults.
 
 ### Example advisor models
 
@@ -205,10 +184,10 @@ For global use, place the file at `~/.config/opencode/oc-advisor.json`. Project-
 
 ### ⚠️ Important configuration notes
 
-- OpenCode's `opencode.json` plugin array accepts **string package names only** — no tuple form `[name, options]`. Per the [official plugin docs](https://opencode.ai/docs/plugins). That's why advisour options live in a side-file (`.opencode/oc-advisor.json`) instead of beside the `plugin` entry.
-- The side-file is optional. If absent, defaults are used. If present but malformed (unparseable JSON, non-object root), the file is silently ignored and defaults apply.
-- `advisorModel` must use the `provider/model` format (e.g. `opencode-go/kimi-k2.7-code`). It is split on the first `/` into provider ID and model ID, so IDs like `lmstudio/google/gemma-3n-e4b` (where the model side contains `/`) are also supported.
-- An invalid `advisorModel` (no `/`, empty string, etc.) will cause an error at plugin load time.
+- Inline options (`{"package": "oc-advisor", "options": {...}}`) are the V2 way to configure the plugin. The side-file exists because V1 only accepted package names in the plugin array; it is kept as a fallback for compatibility.
+- The side-file is optional. If absent, defaults are used. If present but unreadable or invalid (unparseable JSON, non-object root, invalid `advisorModel`), the plugin logs a warning (`[oc-advisor] Ignoring invalid …`) to the OpenCode server log and defaults apply.
+- `advisorModel` must use the `provider/model` format (e.g. `opencode-go/kimi-k2.7-code`), like OpenCode model references. It is split on the first `/` into provider ID and model ID, so IDs like `lmstudio/google/gemma-3n-e4b` (where the model side contains `/`) are also supported. An optional `#variant` suffix selects one of the model's variants, such as a reasoning effort (e.g. `anthropic/claude-sonnet-5-5#high`); the available names depend on the model.
+- An invalid `advisorModel` (no `/`, empty string, etc.) in inline options makes the plugin fail to load.
 
 ---
 
@@ -220,14 +199,14 @@ For global use, place the file at `~/.config/opencode/oc-advisor.json`. Project-
 /advisor
 ```
 
-When executed, the executor model reads `opencode.json` (for the plugin entry) and `.opencode/oc-advisor.json` (for the options) and returns:
+When executed, the executor model looks for the active settings (inline `options` of the `oc-advisor` entry in `opencode.json`, then `.opencode/oc-advisor.json`, then the global side-file, then the defaults) and returns:
 
-1. The current values of `advisorModel` / `maxCallsPerSession` / `transcriptCharBudget` (from `.opencode/oc-advisor.json`, or defaults if the file doesn't exist)
-2. How to change them (edit `.opencode/oc-advisor.json`)
+1. Where the settings come from, and the current values of `advisorModel` / `maxCallsPerSession` / `transcriptCharBudget`
+2. How to change them (edit that same place)
 3. Alternative model candidates
 4. A note clarifying that `/advisor` is for configuration only, not for direct advisor queries
 
-OpenCode commands cannot rewrite config files directly (a command template is just a user message to the LLM). Therefore, the user follows the guidance and manually edits `.opencode/oc-advisor.json`. After editing, **OpenCode must be restarted** (config is loaded at startup and not hot-reloaded).
+OpenCode commands cannot rewrite config files directly (a command template is just a user message to the LLM). Therefore, the user follows the guidance and edits the settings by hand. OpenCode V2 reloads configuration and plugins when its watched config directories change; run `/reload` or restart OpenCode if a change is not picked up.
 
 ---
 
@@ -238,13 +217,11 @@ A tool that the executor model calls autonomously. It is registered in OpenCode'
 When the tool executes, it:
 
 1. Checks the **per-session call limit**. If the limit is reached, it returns a block response immediately (no advisor model query → no cost).
-2. Retrieves the current session's message list via the SDK and builds a transcript (on failure, refunds the quota slot and exits).
+2. Reads the session's active context with `ctx.session.context()` and maps the V2 messages onto a transcript: user, synthetic and assistant text, plus the summary of the latest compaction. Reasoning, tool calls, skills, system instructions and shell output are left out.
 3. Truncates the transcript to `transcriptCharBudget` characters (**discards the oldest content, keeps the most recent N characters**).
-4. Creates a **throwaway child session** (`parentID` = current session) via `client.session.create()`. Advisor inference runs entirely within this child session, so **neither the advisor's prompt nor its response pollutes the user's active session history**.
-5. Calls `client.session.prompt()` on the child session, overriding the model to the advisor model (on failure, refunds the quota slot).
-6. Extracts the advisor response text. On success, commits the quota slot.
-7. Deletes the child session for cleanup.
-8. Returns the advisor's response text as the tool result. The executor model receives the advice and continues working.
+4. Runs one **stateless** generation on the advisor model with `ctx.experimental.generate.text()`. Nothing is stored in any session, so **neither the advisor's prompt nor its response pollutes the user's session history**. Stopping the executor cancels the request.
+5. On success, commits the quota slot; on any failure, refunds it.
+6. Returns the advisor's response text as the tool result, with `metadata.title` set to `Advisor Response (<model>)`. The executor model receives the advice and continues working.
 
 Tool arguments:
 
@@ -273,10 +250,10 @@ To prevent LLM abuse and cost explosions, two limits are enforced:
 
 Maximum number of `ask_advisor` calls per session. Default: **20**.
 
-- When the limit is reached, subsequent calls return `{ title: "Advisor blocked", output: "Advisor call limit (20) reached..." }` without invoking the advisor model.
+- When the limit is reached, subsequent calls return `Advisor call limit (20) reached...` (with `metadata.title` `Advisor blocked`) without invoking the advisor model.
 - The limit is per-session; starting a new session resets it.
 - Implemented via the `RateLimiter` class (`Map<sessionID, count>`). Calls that are denied do not increment the counter, so hammering the limit has no side effects.
-- **Failure refund**: If any of transcript retrieval, child session creation, or advisor inference fails, the consumed slot is immediately refunded (`refund`). Consecutive transient failures will never permanently disable the advisor. A slot is only committed when the advisor response is successfully extracted.
+- **Failure refund**: If transcript retrieval or advisor inference fails, or the call is cancelled, the consumed slot is immediately refunded (`refund`). Consecutive transient failures will never permanently disable the advisor. A slot is only committed when the advisor response is successfully extracted.
 
 ### 2. Transcript character budget (`transcriptCharBudget`)
 
@@ -328,6 +305,7 @@ Only pure logic (`src/`) is unit-tested. Tests live under `test/`:
 | `test/config.test.ts` | `src/config.ts` |
 | `test/rate_limiter.test.ts` | `src/rate_limiter.ts` |
 | `test/transcript.test.ts` | `src/transcript.ts` |
+| `test/session_messages.test.ts` | `src/session_messages.ts` |
 | `test/prompt.test.ts` | `src/prompt.ts` |
 
 The glue layer (`advisor.ts`), `command/advisor.md`, and `opencode.json` are not unit-tested (they depend on side effects). They are covered by manual smoke tests.
@@ -346,14 +324,15 @@ Confirmed zero errors under strict mode.
 
 | Symptom | Cause / Fix |
 |---------|------------|
-| OpenCode won't start (`ConfigInvalidError`) | `opencode.json` has an **unknown top-level key**. Do not create keys like `advisor_model`; configure everything inside the `plugin` tuple options. |
-| Advisor doesn't respond / auth error | The advisor provider's API key is not configured. Run `opencode auth` to check authentication for the target provider. |
-| Invalid advisor model ID | Verify that `advisorModel` is in `provider/model` format and not empty. Strings without `/` are rejected. |
+| OpenCode won't start (`ConfigInvalidError`) | `opencode.json` has an **unknown top-level key**. Do not create keys like `advisor_model`; put the settings in the plugin entry's `options` or in the side-file. |
+| `Plugin must export a default definition with an id and an effect or setup function` | You are loading a V1 build of oc-advisor. Update to a version built on the V2 plugin API. |
+| Advisor doesn't respond / auth error | The advisor provider's credentials are not configured. Run `opencode auth list` to check authentication for the target provider. |
+| `Model not found: <provider>/<model>` | The advisor model is not available in this project. Pick an ID listed by `opencode models`. |
+| Invalid advisor model ID | Verify that `advisorModel` is in `provider/model` (or `provider/model#variant`) format and not empty. `Variant unavailable` means the model has no variant of that name. Strings without `/` are rejected: inline options fail to load, a side-file is ignored with a warning in the server log. |
 | Advisor call limit reached | `ask_advisor` output shows `Advisor call limit (20) reached`. Raise `maxCallsPerSession` or start a new session. |
-| Config changes not applied | Config is loaded at startup. **Restart OpenCode** after editing `opencode.json`. |
-| `ask_advisor` not in tool list | The `plugin` entry in `opencode.json` is wrong, or `oc-advisor` is not installed. Run `bun add oc-advisor` (or `bun add --global oc-advisor` for global use). Also confirm the package is resolvable from OpenCode's plugin resolution context. |
-| `Cannot find module 'oc-advisor'` | The package isn't installed in the location OpenCode resolves from. Try installing it under `.opencode/` (some setups expect plugin deps there): `cd .opencode && bun add oc-advisor`. |
-| Advisor response leaks into the current session history | This was a bug in an older version. The current version runs advisor inference in a **throwaway child session** and never posts to `ctx.sessionID`. Verify that the bundled plugin calls `client.session.create({ body: { parentID } })` → `client.session.prompt({ path: { id: childID } })` → `client.session.delete()`. |
+| Side-file settings ignored | Inline `options` take precedence over the side-file. Otherwise check the OpenCode server log for `[oc-advisor] Ignoring invalid …`. |
+| Config changes not applied | OpenCode reloads watched config directories automatically; run `/reload` or restart OpenCode if a change is not picked up. |
+| `ask_advisor` not in tool list | The `plugins` entry in `opencode.json` is wrong (V1 used `plugin`), or a local path points to a file instead of a directory. Check the OpenCode server log for the plugin's load error. |
 
 ---
 
@@ -374,7 +353,7 @@ A procedure for verifying the implementation.
 
 2. **`/advisor` command**
    - Type `/advisor` in the TUI.
-   - Confirm the current advisor settings (`advisorModel` / `maxCallsPerSession` / `transcriptCharBudget`) and change instructions are displayed.
+   - Confirm the current advisor settings (`advisorModel` / `maxCallsPerSession` / `transcriptCharBudget`), where they come from, and change instructions are displayed.
    - Confirm **no sub-agent launch or direct query occurs**.
 
 3. **`ask_advisor` tool**
@@ -384,16 +363,20 @@ A procedure for verifying the implementation.
      "are there any concurrency pitfalls in this design?"
      ```
    - Confirm the tool executes and the advisor model's response is returned as tool output.
-   - Confirm the title is something like `Advisor Response (opencode-go/kimi-k2.7-code)`.
+   - Confirm the tool call's `metadata.title` is something like `Advisor Response (opencode-go/kimi-k2.7-code)`.
 
 4. **Abuse limit**
    - Call `ask_advisor` `maxCallsPerSession + 1` times in the same session (repeat "ask the advisor again" etc.).
    - Confirm the N+1th call is rejected with `Advisor call limit (20) reached for this session.`
 
 5. **Model switching**
-   - Change `advisorModel` in `opencode.json` to e.g. `opencode-go/glm-5.2`.
-   - Restart OpenCode.
+   - Change `advisorModel` in the plugin options (or the side-file) to e.g. `opencode-go/glm-5.2`.
+   - Run `/reload` if OpenCode did not reload on its own.
    - Call `ask_advisor` again and confirm the title becomes `Advisor Response (opencode-go/glm-5.2)`.
+
+6. **Invalid side-file**
+   - Without inline options, write `{ "advisorModel": "no-slash" }` to `.opencode/oc-advisor.json`.
+   - Confirm the server log shows `[oc-advisor] Ignoring invalid …` and the default model is used.
 
 ---
 
