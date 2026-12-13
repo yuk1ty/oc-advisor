@@ -6,7 +6,8 @@ import type { AdvisorConfig } from "../../src/config";
 import { DEFAULT_ADVISOR_CONFIG, parseAdvisorConfig, parseAdvisorConfigJSON } from "../../src/config";
 import { parseModelID } from "../../src/model_id";
 import { RateLimiter } from "../../src/rate_limiter";
-import { extractTranscriptThenTruncate, type TranscriptMessage } from "../../src/transcript";
+import { extractTranscriptThenTruncate } from "../../src/transcript";
+import { transcriptFromSessionMessages } from "../../src/session_messages";
 import { buildAdvisorPrompt } from "../../src/prompt";
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -27,30 +28,6 @@ function readConfigFile(directory: string): AdvisorConfig {
     }
   }
   return DEFAULT_ADVISOR_CONFIG;
-}
-
-// V2 session messages are flat unions: user messages carry `text`, assistant
-// messages carry a `content` array of {type: "text" | "reasoning" | "tool", ...}.
-function toTranscript(messages: ReadonlyArray<unknown>): ReadonlyArray<TranscriptMessage> {
-  return messages
-    .map((m): TranscriptMessage | undefined => {
-      const msg = m as Record<string, unknown> | undefined;
-      if (msg === null || typeof msg !== "object") return undefined;
-      const role = typeof msg.type === "string" ? msg.type : "unknown";
-      let text = "";
-      if (typeof msg.text === "string") {
-        text = msg.text;
-      } else if (Array.isArray(msg.content)) {
-        text = msg.content
-          .map((p) => (p as Record<string, unknown> | undefined))
-          .filter((p): p is { type: "text"; text: string } => p !== null && typeof p === "object" && p.type === "text" && typeof p.text === "string")
-          .map((p) => p.text)
-          .join(" ");
-      }
-      const trimmed = text.trim();
-      return trimmed.length > 0 ? { info: { role }, parts: [{ type: "text", text: trimmed }] } : undefined;
-    })
-    .filter((m): m is TranscriptMessage => m !== undefined);
 }
 
 export default Plugin.define({
@@ -104,7 +81,7 @@ export default Plugin.define({
           try {
             const messages = await ctx.session.context({ sessionID: toolCtx.sessionID });
             const transcript = extractTranscriptThenTruncate(
-              toTranscript(messages as ReadonlyArray<unknown>),
+              transcriptFromSessionMessages(messages),
               config.transcriptCharBudget,
             );
             const { system, user } = buildAdvisorPrompt({
