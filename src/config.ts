@@ -46,11 +46,23 @@ export function parseAdvisorConfig(opts?: unknown): AdvisorConfig {
   };
 }
 
-export function parseAdvisorConfigJSON(text: string): AdvisorConfig {
+export type AdvisorConfigParseResult =
+  | { readonly ok: true; readonly config: AdvisorConfig }
+  | { readonly ok: false; readonly error: string };
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+// Side-file contents: unlike parseAdvisorConfig, a non-object root is reported as invalid
+// so the caller can warn instead of silently using the defaults.
+export function parseAdvisorConfigJSON(text: string): AdvisorConfigParseResult {
   try {
     const parsed: unknown = JSON.parse(text);
-    return parseAdvisorConfig(parsed);
-  } catch {
-    return DEFAULT_ADVISOR_CONFIG;
+    return isPlainObject(parsed)
+      ? { ok: true, config: parseAdvisorConfig(parsed) }
+      : { ok: false, error: "expected a JSON object" };
+  } catch (error) {
+    return { ok: false, error: errorMessage(error) };
   }
 }

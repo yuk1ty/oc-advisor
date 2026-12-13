@@ -14,18 +14,35 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isMissingFile(error: unknown): boolean {
+  return isPlainObject(error) && error.code === "ENOENT";
+}
+
+// Returns undefined when the file does not exist; any other read failure is reported.
+function readTextFile(path: string): string | undefined {
+  try {
+    return readFileSync(path, "utf-8");
+  } catch (error) {
+    if (!isMissingFile(error)) {
+      console.warn(`[oc-advisor] Cannot read ${path}: ${String(error)}`);
+    }
+    return undefined;
+  }
+}
+
+// The first side-file that exists wins. An invalid one is reported and the defaults apply.
 function readConfigFile(directory: string): AdvisorConfig {
   const candidates = [
     join(directory, ".opencode", "oc-advisor.json"),
     join(homedir(), ".config", "opencode", "oc-advisor.json"),
   ];
   for (const path of candidates) {
-    try {
-      const text = readFileSync(path, "utf-8");
-      return parseAdvisorConfigJSON(text);
-    } catch {
-      // try next
-    }
+    const text = readTextFile(path);
+    if (text === undefined) continue;
+    const result = parseAdvisorConfigJSON(text);
+    if (result.ok) return result.config;
+    console.warn(`[oc-advisor] Ignoring invalid ${path} (${result.error}); using the default settings.`);
+    return DEFAULT_ADVISOR_CONFIG;
   }
   return DEFAULT_ADVISOR_CONFIG;
 }
